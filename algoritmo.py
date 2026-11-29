@@ -44,7 +44,63 @@ def clasificar(ancho, alto):
 
 # Convertir el nombre del archivo en un título legible.
 def limpiar_nombre(nombre):
-    return nombre.replace('_', ' ').replace('-', ' ').strip()
+    """Corrección local y conservadora; no modifica los archivos originales."""
+    import re
+    import unicodedata
+    texto = unicodedata.normalize('NFC', str(nombre)).replace('_', ' ')
+    texto = re.sub(r'\s*[-–—]\s*', ' ', texto)
+    terminos = {
+        'comunicacion':'comunicación', 'comunicaciones':'comunicaciones',
+        'comite':'comité', 'comites':'comités', 'conciliacion':'conciliación',
+        'capacitacion':'capacitación', 'capacitaciones':'capacitaciones',
+        'informacion':'información', 'fotografico':'fotográfico',
+        'fotografica':'fotográfica', 'fotograficos':'fotográficos',
+        'fotograficas':'fotográficas', 'fotografia':'fotografía', 'fotografias':'fotografías',
+        'conceptualizacion':'conceptualización', 'conseptualizacion':'conceptualización',
+        'diseno':'diseño', 'disenos':'diseños', 'grafico':'gráfico', 'grafica':'gráfica',
+        'graficos':'gráficos', 'graficas':'gráficas', 'medicion':'medición',
+        'decoracion':'decoración', 'organizacion':'organización', 'donacion':'donación',
+        'produccion':'producción', 'prevencion':'prevención', 'proteccion':'protección',
+        'promocion':'promoción', 'invitacion':'invitación', 'participacion':'participación',
+        'renovacion':'renovación', 'evacuacion':'evacuación', 'atencion':'atención',
+        'gestion':'gestión', 'reunion':'reunión', 'sesion':'sesión', 'boletin':'boletín',
+        'boletines':'boletines', 'pagina':'página', 'paginas':'páginas',
+        'campana':'campaña', 'campanas':'campañas', 'anos':'años', 'cumpleanos':'cumpleaños',
+        'ninos':'niños', 'ninas':'niñas', 'dia':'día', 'dias':'días',
+        'movil':'móvil', 'moviles':'móviles', 'electrico':'eléctrico',
+        'electrica':'eléctrica', 'tecnologia':'tecnología', 'tecnico':'técnico',
+        'tecnica':'técnica', 'tramite':'trámite', 'tramites':'trámites',
+        'tramites':'trámites', 'publico':'público', 'publicos':'públicos',
+        'ubicacion':'ubicación', 'actualizacion':'actualización', 'evaluacion':'evaluación',
+        'inscripcion':'inscripción', 'seleccion':'selección', 'votacion':'votación',
+        'votaciones':'votaciones', 'eleccion':'elección', 'elecciones':'elecciones',
+        'induccion':'inducción', 'reinduccion':'reinducción', 'difusion':'difusión',
+        'revision':'revisión', 'version':'versión', 'edicion':'edición',
+        'impresion':'impresión', 'senalizacion':'señalización', 'senal':'señal',
+        'periodo':'periodo', 'nomina':'nómina', 'direccion':'dirección',
+        'subdireccion':'subdirección', 'administracion':'administración',
+        'contratacion':'contratación', 'politica':'política', 'politicas':'políticas',
+        'protocolo':'protocolo', 'aniversario':'aniversario', 'halloween':'Halloween',
+        'bogota':'Bogotá', 'copasst':'COPASST', 'coppast':'COPASST', 'copast':'COPASST',
+        'sst':'SST', 'sitp':'SITP', 'transmilenio':'TRANSMILENIO',
+        'transmicable':'TransMiCable', 'transmizonal':'TransMiZonal',
+        'secop':'SECOP', 'onedrive':'OneDrive', 'sharepoint':'SharePoint'
+    }
+    def corregir(m):
+        palabra = m.group(0)
+        nueva = terminos.get(palabra.casefold())
+        if nueva is None:
+            return palabra
+        if nueva.islower() and palabra.isupper():
+            return nueva.upper()
+        if nueva.islower() and palabra[0].isupper():
+            return nueva[0].upper() + nueva[1:]
+        return nueva
+    texto = re.sub(r'[^\W\d_]+', corregir, texto, flags=re.UNICODE)
+    texto = re.sub(r'\bt\s+shop\b', 'T-Shop', texto, flags=re.I)
+    texto = re.sub(r'\bpop\s*up\b', 'Pop-up', texto, flags=re.I)
+    texto = re.sub(r'\s+', ' ', texto).strip()
+    return texto[:1].upper() + texto[1:] if texto else texto
 
 # Leer todos los archivos de la carpeta y sus subcarpetas.
 def leer_archivos(carpeta, correcciones=None):
