@@ -142,7 +142,7 @@ c1,c2,c3,c4 = st.columns(4)
 c1.metric('Imágenes incluidas', len(incluidas))
 c2.metric('Tipos de pieza', len({f['Tipo'] for f in incluidas if f['Tipo'] != 'Fotografías'}))
 c3.metric('Registros fotográficos', len(eventos))
-c4.metric('Actas seleccionadas', len(actas_incluidas))
+c4.metric('Actas seleccionadas', len(actas_incluidas) + sum(f['Tipo'] == 'Actas de reunión' for f in incluidas))
 st.write('')
 st.radio('Etapa del proceso', ETAPAS, horizontal=True, key='paso', label_visibility='collapsed')
 st.write('')
@@ -157,7 +157,7 @@ if st.session_state.paso == ETAPAS[0]:
             st.subheader('Carga las evidencias del mes')
             st.write('Selecciona un ZIP con tus diseños, fotografías y actas de reunión.')
             st.file_uploader('Archivo de evidencias', type=['zip'], key='archivo_zip', label_visibility='collapsed')
-            st.caption('JPG y PNG · Actas en PDF o DOCX · Hasta 200 MB en el ZIP')
+            st.caption('JPG y PNG · Actas en PDF, DOCX, JPG o PNG · Hasta 200 MB en el ZIP')
             st.button('Cargar y clasificar', type='primary', on_click=cargar_archivo, width='stretch', key='analizar_zip')
     with derecha:
         st.markdown('<div class="section-kicker">PRUÉBALO PRIMERO</div>', unsafe_allow_html=True)
@@ -210,7 +210,7 @@ elif st.session_state.paso == ETAPAS[1]:
                 column_config={'Incluir':st.column_config.CheckboxColumn('Incluir')})
             st.session_state.actas_actuales = editor_actas.to_dict('records')
     else:
-        st.warning('No se encontraron documentos PDF o DOCX en el ZIP. Incluye las actas en uno de esos formatos y vuelve a cargarlo.')
+        st.warning('No se encontraron actas PDF o DOCX. Las actas JPG o PNG aparecen en la tabla de imágenes con el tipo Actas de reunión.')
     st.divider()
     st.subheader('Vista previa de una evidencia')
     opciones = [f['Archivo'] for f in filas if f['Incluir']]
@@ -246,7 +246,7 @@ else:
             st.markdown('### Esto se incluirá')
             conteos = Counter(p['tipo'] for p in piezas)
             st.dataframe(pd.DataFrame([{'Categoría':t, 'Archivos':n} for t,n in conteos.items()]), hide_index=True, width='stretch')
-            st.caption(f'{len(actas)} acta(s) se anexarán completas al final del PDF, en la obligación 6.')
+            st.caption(f"{len(actas)} acta(s) PDF/DOCX y {sum(p['tipo'] == 'Actas de reunión' for p in piezas)} acta(s) en imagen se incluirán en la obligación 6.")
             st.caption(f"{sum(p['tipo'] == 'Conceptualización' for p in piezas)} pieza(s) asignadas a la obligación 3.")
     with b:
         st.markdown('### Dos documentos, una revisión')
