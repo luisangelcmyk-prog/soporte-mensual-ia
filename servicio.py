@@ -157,7 +157,7 @@ def generar_documentos(carga, filas, actas_filas, periodo, contrato=''):
     with TemporaryDirectory(prefix='soporte_salida_') as temporal:
         carpeta = Path(temporal)
         pdf_actas = convertir_actas(actas, carpeta)
-        crear_pdf(piezas, carpeta / 'imagenes.pdf', rotulo)
+        crear_pdf(piezas, carpeta / 'imagenes.pdf', rotulo, incluir_reuniones=bool(actas))
         paginas_actas = agregar_actas(carpeta / 'imagenes.pdf', pdf_actas,
                                      carpeta / 'soporte_actividades.pdf', carpeta / 'convertidas')
         crear_word(piezas, actas, carpeta / 'listado_actividades.docx', rotulo)
