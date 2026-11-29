@@ -129,6 +129,8 @@ def leer_archivos(carpeta, correcciones=None):
                 avisos.append('No se pudo abrir: ' + relativa)
                 continue
             tipo = clasificar(ancho, alto)
+            if any('acta' in p or 'reuni' in p for p in subcarpetas) or archivo.stem.casefold().startswith('acta '):
+                tipo = 'Actas de reunión'
             nombre = limpiar_nombre(archivo.stem)
             # Una foto no se identifica por tamaño: se reconoce por la carpeta.
             carpetas_foto = [p for p in subcarpetas if p.startswith('fotos') or p == 'fotografias']
@@ -190,12 +192,24 @@ def crear_pdf(piezas, destino, periodo, incluir_reuniones=False):
                 fila = []
         if fila:
             contenido.append(Table([fila + ['']], colWidths=[240, 240], style=[('VALIGN', (0, 0), (-1, -1), 'TOP')]))
-    if incluir_reuniones:
+    if incluir_reuniones or any(p['tipo'] == 'Actas de reunión' for p in piezas):
         if contenido:
             contenido.append(PageBreak())
         contenido.append(Paragraph(escape(texto_obligacion(6)), estilos['Normal']))
         contenido.append(Spacer(1, 12))
         contenido.append(Paragraph('Reuniones', estilos['Heading1']))
+        for pieza in piezas:
+            if pieza['tipo'] != 'Actas de reunión':
+                continue
+            with Image.open(pieza['archivo']) as original:
+                imagen = ImageOps.exif_transpose(original).convert('RGB')
+                imagen.thumbnail((1800, 2200))
+                memoria = io.BytesIO()
+                imagen.save(memoria, format='JPEG', quality=92)
+                memoria.seek(0)
+                ancho, alto = imagen.size
+            factor = min(470 / ancho, 510 / alto)
+            contenido.append(KeepTogether([ImagenPDF(memoria, width=ancho*factor, height=alto*factor), Spacer(1, 12)]))
     if not contenido:
         contenido.append(Paragraph('No se suministraron imágenes.', estilos['Normal']))
     def encabezado(canvas, documento):
@@ -264,10 +278,10 @@ def agrupar_listado(piezas, tipo):
     nombres = []
     for pieza in piezas:
         nombre = limpiar_nombre(pieza['nombre'])
-        nombre = re.sub(r'^' + prefijos[tipo] + r'\s+', '', nombre, flags=re.I).strip()
+        nombre = re.sub(r'^' + prefijos[tipo] + r'(?:\s*\d{1,2})?\s+', '', nombre, flags=re.I).strip()
         # Solo números finales separados; se conservan años de cuatro cifras
         # y números dentro del nombre (por ejemplo, "27 años").
-        m = re.fullmatch(r'(.+?)\s+(\d{1,3})', nombre)
+        m = re.fullmatch(r'(.+?)\s+(?:\((\d{1,3})\)|(\d{1,3}))', nombre)
         base = m.group(1).strip() if m else nombre
         nombres.append((nombre, base, m is not None))
     candidatos = Counter(base.casefold() for _, base, _ in nombres)
@@ -334,7 +348,10 @@ def crear_word(piezas, actas, destino, periodo):
     documento.add_paragraph('Actividad 1')
     for acta in actas:
         documento.add_paragraph(limpiar_nombre(acta.stem), style='List Bullet')
-    if not actas:
+    for pieza in piezas:
+        if pieza['tipo'] == 'Actas de reunión':
+            documento.add_paragraph(pieza['nombre'], style='List Bullet')
+    if not actas and not any(p['tipo'] == 'Actas de reunión' for p in piezas):
         documento.add_paragraph('No se suministraron actas.')
     documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
     for numero in (7, 8):
