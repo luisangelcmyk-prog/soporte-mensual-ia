@@ -16,7 +16,7 @@ from pypdf import PdfReader
 from algoritmo import leer_archivos, crear_pdf, crear_word, agregar_actas
 
 TIPOS = ['Banners', 'Flyers', 'Wallpapers', 'Popups', 'Imágenes de boletín',
-         'Diseños varios', 'Fotografías', 'Conceptualización']
+         'Diseños varios', 'Fotografías', 'Conceptualización', 'Actas de reunión']
 MAX_ZIP = 200 * 1024 * 1024
 MAX_EXTRAIDO = 500 * 1024 * 1024
 
@@ -71,13 +71,14 @@ def filas_editor(carga):
     for pieza in carga['piezas']:
         filas.append({'Incluir': True, 'Archivo': pieza['ruta'], 'Tipo': pieza['tipo'],
                       'Actividad': pieza['nombre'],
+                      'Obligación 3': pieza['tipo'] == 'Conceptualización',
                       'Medidas': f"{pieza['ancho']} × {pieza['alto']}",
                       'Revisado': False})
     return filas
 
 
 def filas_actas(carga):
-    return [{'Incluir': True, 'Acta': a.relative_to(carga['raiz']).as_posix(),
+    return [{'Incluir': any('acta' in parte.casefold() or 'reuni' in parte.casefold() for parte in a.relative_to(carga['raiz']).parts), 'Acta': a.relative_to(carga['raiz']).as_posix(),
              'Formato': a.suffix[1:].upper()} for a in carga['actas']]
 
 
@@ -97,6 +98,10 @@ def seleccion(carga, filas, actas_filas):
         p = dict(originales[fila['Archivo']])
         p.update(tipo=tipo, nombre=nombre)
         piezas.append(p)
+        if fila.get('Obligación 3', False) and tipo not in ('Conceptualización', 'Fotografías', 'Actas de reunión'):
+            concepto = dict(p)
+            concepto['tipo'] = 'Conceptualización'
+            piezas.append(concepto)
     mapa_actas = {a.relative_to(carga['raiz']).as_posix(): a for a in carga['actas']}
     actas = []
     for fila in actas_filas:
@@ -157,7 +162,7 @@ def generar_documentos(carga, filas, actas_filas, periodo, contrato=''):
     with TemporaryDirectory(prefix='soporte_salida_') as temporal:
         carpeta = Path(temporal)
         pdf_actas = convertir_actas(actas, carpeta)
-        crear_pdf(piezas, carpeta / 'imagenes.pdf', rotulo)
+        crear_pdf(piezas, carpeta / 'imagenes.pdf', rotulo, incluir_reuniones=bool(actas))
         paginas_actas = agregar_actas(carpeta / 'imagenes.pdf', pdf_actas,
                                      carpeta / 'soporte_actividades.pdf', carpeta / 'convertidas')
         crear_word(piezas, actas, carpeta / 'listado_actividades.docx', rotulo)

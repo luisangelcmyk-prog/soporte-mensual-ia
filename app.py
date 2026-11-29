@@ -121,7 +121,7 @@ carga = st.session_state.get('carga')
 # sin perder la revisión, y mantiene los contadores actualizados.
 if carga:
     for prefijo, clave_base, clave_actual, permitidas in [
-        ('piezas_', 'filas_base', 'filas_actuales', {'Incluir','Tipo','Actividad','Revisado'}),
+        ('piezas_', 'filas_base', 'filas_actuales', {'Incluir','Tipo','Actividad','Revisado','Obligación 3'}),
         ('actas_', 'actas_base', 'actas_actuales', {'Incluir'})]:
         clave_editor = prefijo + st.session_state.editor_id
         if clave_editor in st.session_state:
@@ -142,7 +142,7 @@ c1,c2,c3,c4 = st.columns(4)
 c1.metric('Imágenes incluidas', len(incluidas))
 c2.metric('Tipos de pieza', len({f['Tipo'] for f in incluidas if f['Tipo'] != 'Fotografías'}))
 c3.metric('Registros fotográficos', len(eventos))
-c4.metric('Actas seleccionadas', len(actas_incluidas))
+c4.metric('Actas seleccionadas', len(actas_incluidas) + sum(f['Tipo'] == 'Actas de reunión' for f in incluidas))
 st.write('')
 st.radio('Etapa del proceso', ETAPAS, horizontal=True, key='paso', label_visibility='collapsed')
 st.write('')
@@ -157,7 +157,7 @@ if st.session_state.paso == ETAPAS[0]:
             st.subheader('Carga las evidencias del mes')
             st.write('Selecciona un ZIP con tus diseños, fotografías y actas de reunión.')
             st.file_uploader('Archivo de evidencias', type=['zip'], key='archivo_zip', label_visibility='collapsed')
-            st.caption('JPG y PNG · Actas en PDF o DOCX · Hasta 200 MB en el ZIP')
+            st.caption('JPG y PNG · Actas en PDF, DOCX, JPG o PNG · Hasta 200 MB en el ZIP')
             st.button('Cargar y clasificar', type='primary', on_click=cargar_archivo, width='stretch', key='analizar_zip')
     with derecha:
         st.markdown('<div class="section-kicker">PRUÉBALO PRIMERO</div>', unsafe_allow_html=True)
@@ -179,7 +179,7 @@ elif st.session_state.paso == ETAPAS[1]:
     st.markdown('<div class="section-kicker">PASO 02</div>', unsafe_allow_html=True)
     st.subheader('Revisa las piezas antes de generar')
     st.caption(st.session_state.nombre_carga)
-    st.write('Haz clic en una celda para cambiar el tipo o el nombre de la actividad. Desmarca «Incluir» para excluir una imagen.')
+    st.write('Haz clic en una celda para cambiar el tipo o el nombre de la actividad. Desmarca «Incluir» para excluir una imagen. Marca «Obligación 3» en las piezas gráficas que conceptualizaste: se incluirán también en esa sección.')
     if carga['avisos']:
         with st.expander(f"{len(carga['avisos'])} aviso(s) de la carga"):
             for aviso in carga['avisos']:
@@ -188,10 +188,11 @@ elif st.session_state.paso == ETAPAS[1]:
         editor = st.data_editor(pd.DataFrame(st.session_state.filas_base),
             key='piezas_'+st.session_state.editor_id, hide_index=True, width='stretch', height=350,
             disabled=['Archivo', 'Medidas'],
-            column_order=['Incluir','Tipo','Actividad','Medidas','Revisado','Archivo'],
+            column_order=['Incluir','Obligación 3','Tipo','Actividad','Medidas','Revisado','Archivo'],
             column_config={
                 'Incluir':st.column_config.CheckboxColumn('Incluir', width='small'),
                 'Revisado':st.column_config.CheckboxColumn('Revisado', width='small'),
+                'Obligación 3':st.column_config.CheckboxColumn('Obligación 3', help='Incluye también esta pieza gráfica en conceptualización, sin quitarla de la obligación 1.'),
                 'Tipo':st.column_config.SelectboxColumn('Tipo de pieza', options=TIPOS, required=True, width='medium'),
                 'Actividad':st.column_config.TextColumn('Nombre de la actividad', required=True, max_chars=200, width='large'),
                 'Archivo':st.column_config.TextColumn('Archivo original', width='large'),
@@ -201,12 +202,15 @@ elif st.session_state.paso == ETAPAS[1]:
         pendientes = sum(f['Incluir'] and not f['Revisado'] for f in filas)
         st.caption(f'{pendientes} imagen(es) sin marcar como revisadas. Las medidas orientan la clasificación; los nombres deben indicar el tema.')
     if actas_filas:
-        with st.expander(f'Actas de reunión ({len(actas_filas)})', expanded=False):
+        with st.expander(f'Obligación 6 · Actas de reunión ({len(actas_filas)} documentos encontrados)', expanded=True):
+            st.write('Marca Incluir en los PDF o DOCX que correspondan a actas de reunión, aunque estén fuera de la carpeta actas.')
             editor_actas = st.data_editor(pd.DataFrame(st.session_state.actas_base),
                 key='actas_'+st.session_state.editor_id, hide_index=True, width='stretch',
                 disabled=['Acta','Formato'],
                 column_config={'Incluir':st.column_config.CheckboxColumn('Incluir')})
             st.session_state.actas_actuales = editor_actas.to_dict('records')
+    else:
+        st.warning('No se encontraron actas PDF o DOCX. Las actas JPG o PNG aparecen en la tabla de imágenes con el tipo Actas de reunión.')
     st.divider()
     st.subheader('Vista previa de una evidencia')
     opciones = [f['Archivo'] for f in filas if f['Incluir']]
@@ -242,7 +246,8 @@ else:
             st.markdown('### Esto se incluirá')
             conteos = Counter(p['tipo'] for p in piezas)
             st.dataframe(pd.DataFrame([{'Categoría':t, 'Archivos':n} for t,n in conteos.items()]), hide_index=True, width='stretch')
-            st.caption(f'{len(actas)} acta(s) se anexarán completas al final del PDF.')
+            st.caption(f"{len(actas)} acta(s) PDF/DOCX y {sum(p['tipo'] == 'Actas de reunión' for p in piezas)} acta(s) en imagen se incluirán en la obligación 6.")
+            st.caption(f"{sum(p['tipo'] == 'Conceptualización' for p in piezas)} pieza(s) asignadas a la obligación 3.")
     with b:
         st.markdown('### Dos documentos, una revisión')
         st.markdown('**Soporte PDF**\n\nImágenes organizadas por tipo, con sus nombres y las actas al final.\n\n**Listado Word**\n\nActividades agrupadas para revisar y copiar al portal.')
