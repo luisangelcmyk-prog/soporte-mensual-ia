@@ -238,6 +238,52 @@ def agregar_actas(pdf_imagenes, actas, destino, temporal):
     escritor.close()
     return paginas_actas
 
+# Agrupar exclusivamente en el listado Word, no en el soporte PDF.
+def agrupar_listado(piezas, tipo):
+    import re
+    from collections import Counter
+    etiquetas = {
+        'Banners': ('banner', 'banners'),
+        'Flyers': ('flyer', 'flyers'),
+        'Wallpapers': ('wallpaper', 'wallpapers'),
+        'Popups': ('pop-up', 'pop-ups'),
+        'Imágenes de boletín': ('imagen de boletín', 'imágenes de boletín'),
+        'Diseños varios': ('diseño', 'diseños'),
+        'Conceptualización': ('pieza', 'piezas'),
+    }
+    singular, plural = etiquetas[tipo]
+    prefijos = {
+        'Banners': r'banners?',
+        'Flyers': r'flyers?',
+        'Wallpapers': r'wallpapers?',
+        'Popups': r'pop[- ]?ups?',
+        'Imágenes de boletín': r'(?:imágen(?:es)? de boletín|imagen de boletín|boletín|boletines)',
+        'Diseños varios': r'diseños?',
+        'Conceptualización': r'piezas?',
+    }
+    nombres = []
+    for pieza in piezas:
+        nombre = limpiar_nombre(pieza['nombre'])
+        nombre = re.sub(r'^' + prefijos[tipo] + r'\s+', '', nombre, flags=re.I).strip()
+        # Solo números finales separados; se conservan años de cuatro cifras
+        # y números dentro del nombre (por ejemplo, "27 años").
+        m = re.fullmatch(r'(.+?)\s+(\d{1,3})', nombre)
+        base = m.group(1).strip() if m else nombre
+        nombres.append((nombre, base, m is not None))
+    candidatos = Counter(base.casefold() for _, base, _ in nombres)
+    grupos = {}
+    for nombre, base, numerado in nombres:
+        # No quitar un número aislado si no hay otra pieza del mismo nombre base.
+        titulo = base if numerado and candidatos[base.casefold()] > 1 else nombre
+        clave = titulo.casefold()
+        if clave not in grupos:
+            grupos[clave] = [titulo, 0]
+        grupos[clave][1] += 1
+    for titulo, cantidad in grupos.values():
+        if titulo and not titulo.split()[0].isupper() and not titulo.startswith(('TransMiCable', 'TransMiZonal', 'OneDrive', 'SharePoint', 'Halloween', 'Bogotá', 'T-Shop')):
+            titulo = titulo[0].lower() + titulo[1:]
+        yield f'{cantidad} {plural} {titulo}' if cantidad > 1 else f'{singular.capitalize()} {titulo}'
+
 # Crear el Word para copiar y pegar en el portal.
 def crear_word(piezas, actas, destino, periodo):
     documento = Document()
@@ -257,8 +303,8 @@ def crear_word(piezas, actas, destino, periodo):
         grupo = [p for p in piezas if p['tipo'] == tipo]
         if grupo:
             documento.add_heading(tipo + ' (' + str(len(grupo)) + ')', level=2)
-            for pieza in grupo:
-                documento.add_paragraph(pieza['nombre'], style='List Bullet')
+            for actividad in agrupar_listado(grupo, tipo):
+                documento.add_paragraph(actividad, style='List Bullet')
     documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
     documento.add_heading(texto_obligacion(2), level=1)
     documento.add_paragraph('Actividad 1')
@@ -274,8 +320,8 @@ def crear_word(piezas, actas, destino, periodo):
     documento.add_heading(texto_obligacion(3), level=1)
     documento.add_paragraph('Actividad 1')
     conceptos = [p for p in piezas if p['tipo'] == 'Conceptualización']
-    for pieza in conceptos:
-        documento.add_paragraph(pieza['nombre'], style='List Bullet')
+    for actividad in agrupar_listado(conceptos, 'Conceptualización'):
+        documento.add_paragraph(actividad, style='List Bullet')
     if not conceptos:
         documento.add_paragraph('Completar manualmente si se realizaron actividades de conceptualización.')
     documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
