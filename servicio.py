@@ -71,13 +71,14 @@ def filas_editor(carga):
     for pieza in carga['piezas']:
         filas.append({'Incluir': True, 'Archivo': pieza['ruta'], 'Tipo': pieza['tipo'],
                       'Actividad': pieza['nombre'],
+                      'Obligación 3': pieza['tipo'] == 'Conceptualización',
                       'Medidas': f"{pieza['ancho']} × {pieza['alto']}",
                       'Revisado': False})
     return filas
 
 
 def filas_actas(carga):
-    return [{'Incluir': True, 'Acta': a.relative_to(carga['raiz']).as_posix(),
+    return [{'Incluir': any('acta' in parte.casefold() or 'reuni' in parte.casefold() for parte in a.relative_to(carga['raiz']).parts), 'Acta': a.relative_to(carga['raiz']).as_posix(),
              'Formato': a.suffix[1:].upper()} for a in carga['actas']]
 
 
@@ -97,6 +98,10 @@ def seleccion(carga, filas, actas_filas):
         p = dict(originales[fila['Archivo']])
         p.update(tipo=tipo, nombre=nombre)
         piezas.append(p)
+        if fila.get('Obligación 3', False) and tipo not in ('Conceptualización', 'Fotografías'):
+            concepto = dict(p)
+            concepto['tipo'] = 'Conceptualización'
+            piezas.append(concepto)
     mapa_actas = {a.relative_to(carga['raiz']).as_posix(): a for a in carga['actas']}
     actas = []
     for fila in actas_filas:
