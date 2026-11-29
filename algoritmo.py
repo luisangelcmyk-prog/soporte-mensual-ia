@@ -13,6 +13,20 @@ import io
 import shutil
 import subprocess
 
+OBLIGACIONES = {
+    1: "Apoyar en el diseño y producción de piezas digitales e impresas para el desarrollo de las estrategias de Comunicación interna, las cuales se divulgarán en los diferentes canales de comunicación interna.",
+    2: "Efectuar el registro y archivo fotográfico de los eventos y actividades derivadas de la comunicación interna.",
+    3: "Desarrollar la conceptualización y producción de piezas gráficas para el desarrollo de eventos y/o productos de comunicación interna.",
+    4: "Ejercer las demás actividades que le sean asignadas por el supervisor y/o coordinador del contrato de acuerdo con la naturaleza del objeto contractual.",
+    5: "Presentar un informe mensual sobre el avance del cumplimiento del objeto de las actividades realizadas.",
+    6: "Asistir a las reuniones programadas por el supervisor y/o jefe de la Subgerencia de Comunicaciones y Relacionamiento con el Usuario o las que le sean asignadas.",
+    7: "Utilizar solo para el ejercicio de sus actividades, los temas, documentos e información que conozca y/o construya el contratista con ocasión del cumplimiento del objeto y las obligaciones contractuales. De ninguna manera podrá utilizar dicha información para temas ajenos a la entidad.",
+    8: "Aplicar todas las medidas de seguridad necesarias para evitar la divulgación, fuga o uso no autorizado de la información que reciba o produzca."
+}
+
+def texto_obligacion(numero):
+    return f"Obligación No. {numero}: {OBLIGACIONES[numero]}"
+
 # Estas son las reglas de clasificación. Python las revisa en orden.
 def clasificar(ancho, alto):
     if ancho == 1240 and alto in [413, 430]:
@@ -78,18 +92,24 @@ def leer_archivos(carpeta, correcciones=None):
     return piezas, actas, avisos
 
 # Crear el soporte. ReportLab calcula los saltos de página automáticamente.
-def crear_pdf(piezas, destino, periodo):
+def crear_pdf(piezas, destino, periodo, incluir_reuniones=False):
     estilos = getSampleStyleSheet()
     estilos['Heading1'].textColor = colors.HexColor('#CE1535')
     contenido = []
     tipos = ['Banners', 'Flyers', 'Wallpapers', 'Popups', 'Imágenes de boletín',
              'Diseños varios', 'Fotografías', 'Conceptualización']
+    anterior = None
     for tipo in tipos:
         grupo = [p for p in piezas if p['tipo'] == tipo]
         if not grupo:
             continue
         if contenido:
             contenido.append(PageBreak())
+        numero = {'Fotografías': 2, 'Conceptualización': 3}.get(tipo, 1)
+        if numero != anterior:
+            contenido.append(Paragraph(escape(texto_obligacion(numero)), estilos['Normal']))
+            contenido.append(Spacer(1, 12))
+            anterior = numero
         contenido.append(Paragraph(escape(tipo), estilos['Heading1']))
         fila = []
         for pieza in grupo:
@@ -114,6 +134,12 @@ def crear_pdf(piezas, destino, periodo):
                 fila = []
         if fila:
             contenido.append(Table([fila + ['']], colWidths=[240, 240], style=[('VALIGN', (0, 0), (-1, -1), 'TOP')]))
+    if incluir_reuniones:
+        if contenido:
+            contenido.append(PageBreak())
+        contenido.append(Paragraph(escape(texto_obligacion(6)), estilos['Normal']))
+        contenido.append(Spacer(1, 12))
+        contenido.append(Paragraph('Reuniones', estilos['Heading1']))
     if not contenido:
         contenido.append(Paragraph('No se suministraron imágenes.', estilos['Normal']))
     def encabezado(canvas, documento):
@@ -169,14 +195,17 @@ def crear_word(piezas, actas, destino, periodo):
     documento.add_paragraph('Listado de actividades', style='Title')
     documento.add_paragraph(periodo)
     documento.add_paragraph('Revisar nombres, cantidades y obligaciones antes de copiar al portal.')
-    documento.add_heading('Obligación 1 Diseño de piezas gráficas', level=1)
+    documento.add_heading(texto_obligacion(1), level=1)
+    documento.add_paragraph('Actividad 1')
     for tipo in ['Banners', 'Flyers', 'Wallpapers', 'Popups', 'Imágenes de boletín', 'Diseños varios']:
         grupo = [p for p in piezas if p['tipo'] == tipo]
         if grupo:
             documento.add_heading(tipo + ' (' + str(len(grupo)) + ')', level=2)
             for pieza in grupo:
                 documento.add_paragraph(pieza['nombre'], style='List Bullet')
-    documento.add_heading('Obligación 2 Registros fotográficos', level=1)
+    documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
+    documento.add_heading(texto_obligacion(2), level=1)
+    documento.add_paragraph('Actividad 1')
     eventos = []
     for pieza in piezas:
         if pieza['tipo'] == 'Fotografías' and pieza['nombre'] not in eventos:
@@ -185,17 +214,32 @@ def crear_word(piezas, actas, destino, periodo):
         documento.add_paragraph(evento, style='List Bullet')
     if not eventos:
         documento.add_paragraph('No se suministraron registros fotográficos.')
-    documento.add_heading('Obligación 3 Conceptualización', level=1)
+    documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
+    documento.add_heading(texto_obligacion(3), level=1)
+    documento.add_paragraph('Actividad 1')
     conceptos = [p for p in piezas if p['tipo'] == 'Conceptualización']
     for pieza in conceptos:
         documento.add_paragraph(pieza['nombre'], style='List Bullet')
     if not conceptos:
         documento.add_paragraph('Completar manualmente si se realizaron actividades de conceptualización.')
-    documento.add_heading('Obligación 6 Reuniones', level=1)
+    documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
+    for numero in (4, 5):
+        documento.add_heading(texto_obligacion(numero), level=1)
+        documento.add_paragraph('Actividad 1')
+        documento.add_paragraph('Completar y verificar el cumplimiento durante el periodo.')
+        documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
+    documento.add_heading(texto_obligacion(6), level=1)
+    documento.add_paragraph('Actividad 1')
     for acta in actas:
         documento.add_paragraph(limpiar_nombre(acta.stem), style='List Bullet')
     if not actas:
         documento.add_paragraph('No se suministraron actas.')
+    documento.add_paragraph('Evidencia 1: [Enlace del soporte]')
+    for numero in (7, 8):
+        documento.add_heading(texto_obligacion(numero), level=1)
+        documento.add_paragraph('Actividad 1')
+        documento.add_paragraph('Completar y verificar el cumplimiento durante el periodo.')
+        documento.add_paragraph('Evidencia 1')
     documento.save(str(destino))
 
 # Esta función ejecuta el proceso completo en orden.
@@ -212,7 +256,7 @@ def generar(carpeta, salida, periodo, correcciones=None):
     salida.mkdir(parents=True, exist_ok=True)
     temporal = salida / 'temporal'
     temporal.mkdir(exist_ok=True)
-    crear_pdf(piezas, temporal/'imagenes.pdf', periodo)
+    crear_pdf(piezas, temporal/'imagenes.pdf', periodo, incluir_reuniones=bool(actas))
     paginas_actas = agregar_actas(temporal/'imagenes.pdf', actas, salida/'soporte_actividades.pdf', temporal)
     crear_word(piezas, actas, salida/'listado_actividades.docx', periodo)
     import csv
