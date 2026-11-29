@@ -117,7 +117,7 @@ def leer_archivos(carpeta, correcciones=None):
         relativa = archivo.relative_to(carpeta).as_posix()
         subcarpetas = [parte.lower() for parte in archivo.relative_to(carpeta).parts[:-1]]
         extension = archivo.suffix.lower()
-        if 'actas' in subcarpetas and extension in ['.pdf', '.docx']:
+        if extension in ['.pdf', '.docx']:
             actas.append(archivo)
         elif extension in ['.jpg', '.jpeg', '.png']:
             try:
