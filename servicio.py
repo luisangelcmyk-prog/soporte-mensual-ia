@@ -16,7 +16,7 @@ from pypdf import PdfReader
 from algoritmo import leer_archivos, crear_pdf, crear_word, agregar_actas
 
 TIPOS = ['Banners', 'Flyers', 'Wallpapers', 'Popups', 'Imágenes de boletín',
-         'Diseños varios', 'Fotografías', 'Conceptualización']
+         'Diseños varios', 'Fotografías', 'Conceptualización', 'Actas de reunión']
 MAX_ZIP = 200 * 1024 * 1024
 MAX_EXTRAIDO = 500 * 1024 * 1024
 
@@ -98,7 +98,7 @@ def seleccion(carga, filas, actas_filas):
         p = dict(originales[fila['Archivo']])
         p.update(tipo=tipo, nombre=nombre)
         piezas.append(p)
-        if fila.get('Obligación 3', False) and tipo not in ('Conceptualización', 'Fotografías'):
+        if fila.get('Obligación 3', False) and tipo not in ('Conceptualización', 'Fotografías', 'Actas de reunión'):
             concepto = dict(p)
             concepto['tipo'] = 'Conceptualización'
             piezas.append(concepto)
